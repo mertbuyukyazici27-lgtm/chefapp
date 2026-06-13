@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Profesyonel Tarif Asistanı</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, getDocs, doc, deleteDoc, updateDoc, getDoc, orderBy } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAgX7l1hi-oDQWAxgcycX99BfLtUIdVbJc",
+            authDomain: "yamakkkk.firebaseapp.com",
+            projectId: "yamakkkk",
+            storageBucket: "yamakkkk.appspot.com",
+            messagingSenderId: "446603110518",
+            appId: "1:446603110518:web:e083b46cc91860e42c1757"
+        };
+
+        const db = getFirestore(initializeApp(firebaseConfig));
+
+        window.tarifKaydet = async () => {
+            const isim = document.getElementById("isim").value;
+            const kategori = document.getElementById("kat").value;
+            const metin = document.getElementById("metin").value;
+            if(!isim || !metin) return alert("İsim ve tarif metni boş olamaz!");
+            
+            await addDoc(collection(db, "tarifler"), { isim, kategori, metin, notlar: "", videoUrl: "", tarih: new Date() });
+            document.getElementById("isim").value = "";
+            document.getElementById("metin").value = "";
+            tarifleriGetir();
+        };
+
+        window.tarifleriGetir = async () => {
+            const filtre = document.getElementById("filtre").value;
+            const arama = document.getElementById("arama").value.toLowerCase();
+            const listeAlani = document.getElementById("listeAlani");
+            
+            let q = query(collection(db, "tarifler"), orderBy("tarih", "desc"));
+            const snapshot = await getDocs(q);
+            
+            listeAlani.innerHTML = "";
+            snapshot.forEach((d) => {
+                const data = d.data();
+                const kategoriEslesir = (filtre === "hepsi" || data.kategori === filtre);
+                const metinEslesir = (data.isim.toLowerCase().includes(arama) || data.metin.toLowerCase().includes(arama));
+                
+                if (kategoriEslesir && metinEslesir) {
+                    listeAlani.innerHTML += `
+                        <div class="tarifsiz-card bg-white p-6 rounded-2xl cursor-pointer" onclick="detayModalAc('${d.id}')">
+                            <span class="text-[10px] font-bold text-indigo-600 uppercase tracking-widest">${data.kategori}</span>
+                            <h3 class="text-xl font-bold mt-2 text-slate-800">${data.isim}</h3>
+                        </div>`;
+                }
+            });
+        };
+
+        window.detayModalAc = async (id) => {
+            const snap = await getDoc(doc(db, "tarifler", id));
+            const d = snap.data();
+            document.getElementById("modal").innerHTML = `
+                <div class="fixed inset-0 modal-backdrop flex items-center justify-center p-4 z-50">
+                    <div class="glass-morphism p-8 rounded-3xl w-full max-w-lg shadow-2xl">
+                        <h2 class="text-3xl font-black text-slate-900 mb-2">${d.isim}</h2>
+                        <p class="text-indigo-600 font-bold mb-4">${d.kategori}</p>
+                        <textarea id="editMetin" class="w-full p-4 mb-4 bg-slate-50 rounded-xl h-32 border">${d.metin}</textarea>
+                        <input id="vLink" value="${d.videoUrl || ''}" placeholder="Video Linki" class="w-full p-4 mb-3 border rounded-xl">
+                        <textarea id="mNot" placeholder="Notlar..." class="w-full p-4 mb-6 border rounded-xl h-24">${d.notlar || ''}</textarea>
+                        <div class="flex gap-2">
+                            <button onclick="guncelle('${id}')" class="flex-1 bg-indigo-600 text-white font-bold py-4 rounded-xl hover:bg-indigo-700">KAYDET</button>
+                            <button onclick="sil('${id}')" class="bg-red-50 text-red-600 font-bold px-6 rounded-xl hover:bg-red-100">SİL</button>
+                            <button onclick="document.getElementById('modal').innerHTML=''" class="bg-slate-100 font-bold px-6 rounded-xl hover:bg-slate-200">KAPAT</button>
+                        </div>
+                    </div>
+                </div>`;
+        };
+
+        window.guncelle = async (id) => {
+            await updateDoc(doc(db, "tarifler", id), { 
+                metin: document.getElementById("editMetin").value,
+                videoUrl: document.getElementById("vLink").value, 
+                notlar: document.getElementById("mNot").value 
+            });
+            location.reload();
+        };
+
+        window.sil = async (id) => {
+            if(confirm("Silmek istediğine emin misin?")) {
+                await deleteDoc(doc(db, "tarifler", id));
+                location.reload();
+            }
+        };
+
+        window.onload = tarifleriGetir;
+    </script>
+</head>
+<body class="p-6">
+    <div class="max-w-2xl mx-auto">
+        <h1 class="text-5xl font-black text-center mb-10 text-slate-900">ChefApp</h1>
+        
+        <div class="bg-white p-8 rounded-3xl shadow-xl border border-slate-100 mb-10">
+            <input id="isim" type="text" placeholder="Yemek İsmi..." class="w-full p-4 mb-4 rounded-xl border border-slate-200 outline-none">
+            <select id="kat" class="w-full p-4 mb-4 rounded-xl border border-slate-200 outline-none">
+                <option>Çorbalar</option><option>Ana Yemekler</option><option>Tatlılar</option><option>Salatalar</option>
+            </select>
+            <textarea id="metin" class="w-full p-4 rounded-xl border border-slate-200 h-32 outline-none" placeholder="Tarif detayı..."></textarea>
+            <button onclick="tarifKaydet()" class="w-full bg-slate-900 text-white py-4 rounded-xl mt-4 font-bold hover:bg-slate-800 transition">TARİFİ EKLE</button>
+        </div>
+
+        <div class="flex gap-4 mb-8">
+            <input type="text" id="arama" oninput="tarifleriGetir()" placeholder="Yemek ismi veya içerik ara..." 
+                   class="flex-1 p-4 rounded-2xl border border-slate-200 outline-none focus:ring-2 ring-indigo-500 shadow-sm">
+            <select id="filtre" onchange="tarifleriGetir()" class="w-1/3 p-4 rounded-2xl border border-slate-200 font-medium outline-none">
+                <option value="hepsi">Tüm Kategoriler</option>
+                <option>Çorbalar</option><option>Ana Yemekler</option><option>Tatlılar</option><option>Salatalar</option>
+            </select>
+        </div>
+        
+        <div id="listeAlani" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        <div id="modal"></div>
+    </div>
+</body>
+</html>
